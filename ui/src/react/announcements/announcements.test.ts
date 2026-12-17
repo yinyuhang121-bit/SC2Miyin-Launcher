@@ -24,26 +24,21 @@ function matches(minVersion: string | undefined, maxVersion: string | undefined,
 }
 
 describe("startup announcement eligibility", () => {
-  it("shows the shipped maintenance notice once and only in 1.0.1", async () => {
-    const config = parseStartupAnnouncements(shippedAnnouncements);
-    const id = "maintenance-pause-2026-12";
-    expect(shippedAnnouncements.find((notice) => notice.id === id)).toMatchObject({
-      minVersion: "1.0.1",
-      maxVersion: "1.0.1",
-      frequency: "once",
-    });
-    const { startupQueue, recordShown } = await import("./startupQueue");
-    for (const version of ["1.0.0", "1.0.1a4", "1.0.1-rc.1", "1.0.2"]) {
-      expect(startupQueue(config, version).some((notice) => notice.id === id)).toBe(false);
+  it("只在 2.0 首次打开时介绍本版功能并致谢原作者", async () => {
+    const { startupQueue } = await import("./startupQueue");
+    const shipped = parseStartupAnnouncements(shippedAnnouncements);
+    const release = startupQueue(shipped, "2.0.0");
+    expect(release).toHaveLength(1);
+    expect(release[0]).toMatchObject({ title: "弥音启动器 2.0", frequency: "once" });
+    for (const text of ["更新说明", "性能", "战役库", "搜索", "存档隔离", "跨账号", "1 份 .SC2Save",
+      "永久删除", "备份", "新手引导", "原作者", "唐天"]) {
+      expect(JSON.stringify(release[0].blocks)).toContain(text);
     }
-    const notice = startupQueue(config, "1.0.1").find((entry) => entry.id === id);
-    expect(notice).toBeDefined();
-    recordShown(notice!);
-    sessionStorage.clear();
-    vi.resetModules();
-    const fresh = await import("./startupQueue");
-    expect(fresh.startupQueue(config, "1.0.1").some((entry) => entry.id === id)).toBe(false);
+    expect(startupQueue(shipped, "1.0.1")).toEqual([]);
+    expect(startupQueue(shipped, "2.1.0")).toEqual([]);
+    expect(eligibleAnnouncements(shipped, "v2.0.0", new Set([release[0].id]), new Set())).toEqual([]);
   });
+
   it("matches inclusive ranges using launcher and SemVer prerelease ordering", () => {
     expect(matches("1.0.1a9", "v1.0.1-alpha.10", "1.0.1a9")).toBe(true);
     expect(matches("1.0.1a9", "v1.0.1-alpha.10", "1.0.1a10+build.7")).toBe(true);

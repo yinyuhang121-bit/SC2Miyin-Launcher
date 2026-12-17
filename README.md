@@ -2,11 +2,25 @@
 
 > 用 Rust 写的《星际争霸 II》**战役与补丁管理器**。产品形态借鉴 [HMCL](https://github.com/HMCL-dev/HMCL) 的「启动器即管理中心」思路。
 
-[![CI](https://github.com/SuperQuail/SC2Miyin-Launcher/actions/workflows/ci.yml/badge.svg)](https://github.com/SuperQuail/SC2Miyin-Launcher/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/SuperQuail/SC2Miyin-Launcher?include_prereleases&label=release)](https://github.com/SuperQuail/SC2Miyin-Launcher/releases)
+[![CI](https://github.com/yinyuhang121-bit/SC2Miyin-Launcher/actions/workflows/ci.yml/badge.svg)](https://github.com/yinyuhang121-bit/SC2Miyin-Launcher/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/yinyuhang121-bit/SC2Miyin-Launcher?label=release)](https://github.com/yinyuhang121-bit/SC2Miyin-Launcher/releases)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 ---
+
+## 弥音 2.0 社区版
+
+[下载 Windows 64 位绿色版](https://github.com/yinyuhang121-bit/SC2Miyin-Launcher/releases/latest) · [2.0 更新说明](docs/release-notes/v2.0.0.md) · [原版项目](https://github.com/SuperQuail/SC2Miyin-Launcher)
+
+感谢原作者**唐天**开发弥音启动器。本仓库独立维护社区版，保留原项目的 [MIT 许可证](LICENSE) 与[第三方素材说明](ui/public/NOTICE.md)。
+
+- 打开「战役库」，按战役、作者或系列筛选，也可搜索别名、版本和压缩包名。展开同名作品即可比较各版。右栏提供资源入口、提取码和已核实的 SC2绝迹 实况。
+- 下载后，在「战役」或「自制战役」导入压缩包或文件夹。首次打开可跟随引导了解导入、切换和存档管理。
+- 原版 1.x 用户请先退出旧版，备份游戏存档和启动器数据，手动下载一次本仓库的绿色版。保留原数据目录，解压后运行 `SC2Miyin-Launcher.exe`。
+- 从 2.0 起，启动时会检查本仓库的正式发行版，也可在「设置 → 更新 → 重新检查」手动查询。只提交源码不会触发更新提醒。
+
+> [!WARNING]
+> **存档隔离默认关闭。** 开启前请退出游戏并备份存档。开启后，每次切换存档组，每个 Mod 跨账号仅保留修改时间最新的 1 份 `.SC2Save`，其余永久删除。原版存档不清理，Banks 进度整套保留。
 
 ## 它解决什么问题
 
@@ -25,8 +39,8 @@
 - 🎯 **自动识别战役归属** —— 优先读包内元数据；没有元数据时读地图内部的依赖声明
   （暴雪自己的依赖系统，`.SC2Map` 里的 `DocumentHeader`）；再退回地图名前缀。
   **每一层都会告诉你是凭什么判的**，认不出来绝不瞎猜，会请你选。
-- 📦 **兼容任意压缩格式** —— zip 原生读，7z / rar / tar / cpio 交给系统自带的 `tar`
-  （Windows 10 1803+ 的 bsdtar/libarchive），找不到再试 7-Zip、UnRAR。
+- 📦 **导入战役包**。支持 ZIP、7z、RAR 等压缩包和已解压的目录。
+  启动器可根据包内路径、地图依赖和元数据推断所属战役。
 - 🧩 **补丁系统** —— 覆盖层 + 优先级 + 快捷开关。声明了依赖的补丁可自动匹配，
   没声明的只能手动挂（这是现实里的常态）。
 - 💾 **省空间且可恢复** —— 补丁全程只存一份；铺进游戏的文件全部记账，撤下即还原。
@@ -38,7 +52,7 @@
 
 ## 快速开始
 
-从 [Releases](https://github.com/SuperQuail/SC2Miyin-Launcher/releases) 下载
+从 [Releases](https://github.com/yinyuhang121-bit/SC2Miyin-Launcher/releases) 下载
 `SC2Miyin-Launcher-<版本>-win64.zip`，解压到普通文件夹后双击 `SC2Miyin-Launcher.exe`。
 
 - **免安装**，绿色版压缩包包含启动器和 [metadata 编写约定](docs/metadata.md)。战役库默认位于星际争霸 II 安装目录同级的 `miyin_launcher_data/`。
@@ -55,7 +69,7 @@ pnpm -C ui build
 
 # 桌面版（release 必须带 custom-protocol，否则不会内嵌前端）
 cargo build --release -p miyin-launcher --features custom-protocol
-# 产物：target/release/SC2Miyin Launcher.exe
+# 产物为 target/release/miyin-launcher.exe
 ```
 
 调试运行需要先起 dev server（debug 版连 `http://localhost:5183`）：
@@ -77,7 +91,9 @@ pnpm -C ui dev
 cargo fmt --all -- --check
 cargo clippy --workspace --all-targets --all-features -- -D warnings
 cargo test --workspace
-pnpm -C ui build            # 含 vue-tsc 类型检查
+pnpm -C ui test
+pnpm -C ui build            # 含 TypeScript 类型检查
+python scripts/check-ipc.py
 ```
 
 CI 在 `main` 上跑，见 [.github/workflows/ci.yml](.github/workflows/ci.yml)。
@@ -89,13 +105,13 @@ CI 在 `main` 上跑，见 [.github/workflows/ci.yml](.github/workflows/ci.yml)�
 | `main` | 唯一长期分支：日常开发 + 稳定发布 |
 | `feat/*` `fix/*` `chore/*` `docs/*` | 短分支，PR 到 main，合并后删除 |
 
-打 tag 触发发行（**tag 用紧凑写法**，且文件名要与 tag 完全对应）：
+## 维护者如何发布下一版
 
-```bash
-git tag -a v0.1.0a7 origin/main -m "0.1.0a7" && git push origin v0.1.0a7
-```
+1. 在 `Cargo.toml`、`ui/package.json` 和 `src-tauri/tauri.conf.json` 同步设置更高的版本号，例如 `2.0.1`，并更新 `Cargo.lock`。将说明保存到 `docs/release-notes/v2.0.1.md`。如需在新版首次启动时展示说明，同步修改[启动公告](docs/startup-announcements.md)，使用新的公告 ID 和版本范围。
+2. 完成测试后，在本仓库为验证通过的提交创建对应的 `v2.0.1` 标签。已启用的 Release 工作流会校对版本、打包并创建发行版。手动发布也可以，须将 `SC2Miyin-Launcher-2.0.1-win64.zip` 作为附件，压缩包根目录放 `SC2Miyin-Launcher.exe` 和随附文档。
+3. 到[发行页](https://github.com/yinyuhang121-bit/SC2Miyin-Launcher/releases)确认新版已公开，标签和附件版本相符。草稿不会推送给玩家，预发行仅面向开启该选项的用户。请用新版本号发布后续修订，避免同名覆盖已分发的包。
 
-CI 会拿 `docs/release-notes/v0.1.0a7.md` 当 Release 正文 —— 名字对不上就没有正文。
+启动器默认在打开时检查一次。只推送提交、只改版本号或只有标签而没有公开 Release，均不会发出更新提示。
 
 ## 项目结构
 
@@ -105,7 +121,7 @@ crates/miyin-core/     领域核心：不含任何 GUI 依赖
   campaign/            包格式：元数据、预检、归属判定、任意打包形式
   library/             战役库：多版本、补丁合成、启用回滚、导出
 src-tauri/             桌面壳：只做状态持有与命令转发
-ui/                    Vue 3 + TypeScript 前端
+ui/                    React + TypeScript 前端
 docs/                  格式规范与发行说明
 ```
 
@@ -124,8 +140,6 @@ docs/                  格式规范与发行说明
 
 代码以 [MIT](LICENSE) 授权。
 
-⚠️ **仓库内不含任何游戏版权资源**。`ui/public/campaigns/` 下的战役 key art 与
-主 Logo 是 Blizzard 版权素材，仅作**标识性使用**；弥音立绘由项目作者提供。
-详见 [ui/public/NOTICE.md](ui/public/NOTICE.md)。公开发布前请自行复核这部分的权利风险。
+战役封面、主 Logo 和背景的版权归 Blizzard Entertainment, Inc. 所有，仅用于识别战役。弥音立绘由原项目作者提供。第三方美术与战役资源不属于本项目代码的 MIT 许可范围，详见[第三方素材说明](ui/public/NOTICE.md)。
 
 本项目不提供、不分发游戏本体，不绕过任何授权校验，也不内置盗版资源站。

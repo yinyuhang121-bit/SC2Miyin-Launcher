@@ -24,7 +24,7 @@
 - 入口地图和文档路径都相对导入后的版本目录，使用 `/` 分隔。绝对路径、盘符和 `..` 不受支持。带控制面板的包按提升 `content.root` 后的目录结构填写路径。
 - CCM 格式仍支持 `metadata.txt`，每行填写一组键值，如 `title=我的战役`、`campaign=custom`、`desc=战役简介`、`doc=docs/攻略.pdf`。两种文件同时存在时优先读取 `metadata.json`。
 
-补丁、封面和控制面板字段见 [包格式规范](https://github.com/SuperQuail/SC2Miyin-Launcher/blob/main/docs/package-format.md)。
+补丁、封面和控制面板字段见[包格式规范](https://github.com/yinyuhang121-bit/SC2Miyin-Launcher/blob/HEAD/docs/package-format.md)。
 
 ## 用命令行制作增量补丁
 

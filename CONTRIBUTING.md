@@ -2,14 +2,14 @@
 
 先说一句：**这个项目有一条流水线，改动必须走完它再提 PR。**
 
-完整约定在 [AGENTS.md](AGENTS.md) —— 动手前请读一遍，尤其是：
+项目约定见 [入口](AGENTS.md) 与 [专项分册](docs/agent-details.md)，按改动范围查阅。
 
 - §6 编码规范（rustfmt / clippy 零告警 / 测试用 tempfile）
 - §7 Git 规范（分支流向、Conventional Commits、发版）
 - §10.5 文件写入安全（写盘闸门 + 先备份 + 先给用户看）
 - §16 命令层一律 `#[tauri::command(async)]`
 - §17 界面改动：先渲染，再定方案
-- §18 双前端：用户侧 Vue，开发者侧 React（**不许互相 import**）
+- §18 用户侧与开发者侧均使用 React，入口分别构建，禁止互相 import。
 
 ## 提交前必须跑
 

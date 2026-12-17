@@ -49,7 +49,7 @@ jobs:
             Write-Host '不是 tag 触发，跳过版本校验'
             exit 0
           }
-          $tag = "${{ github.ref_name }}".TrimStart('v')
+          $tag = $env:GITHUB_REF_NAME.TrimStart('v')
           $expected = if ($tag -match '^(\d+\.\d+\.\d+)(a|b|rc)(\d+)$') {
             $label = switch ($Matches[2]) { 'a' { 'alpha' } 'b' { 'beta' } default { 'rc' } }
             "$($Matches[1])-$label.$($Matches[3])"
@@ -72,7 +72,7 @@ jobs:
       - name: 打包绿色版
         shell: pwsh
         run: |
-          $version = "${{ github.ref_name }}".TrimStart('v')
+          $version = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME.TrimStart('v') } else { '0.0.0-dev' }
           if (-not $version) { $version = '0.0.0-dev' }
           $stage = "SC2Miyin-Launcher-$version-win64"
           New-Item -ItemType Directory -Path $stage -Force | Out-Null
@@ -82,7 +82,9 @@ jobs:
           Copy-Item 'target/release/miyin-launcher.exe' "$stage/SC2Miyin-Launcher.exe"
           if (-not (Test-Path "$stage/SC2Miyin-Launcher.exe")) { throw '启动器没拷进 staging，拒绝出包' }
           Copy-Item 'docs/metadata.md' "$stage/"
-          Compress-Archive -LiteralPath "$stage/SC2Miyin-Launcher.exe", "$stage/metadata.md" -DestinationPath "$stage.zip" -Force
+          Copy-Item 'LICENSE' "$stage/MiYin-LICENSE.txt"
+          Copy-Item 'ui/public/NOTICE.md' "$stage/MiYin-NOTICE.md"
+          Compress-Archive -LiteralPath "$stage/SC2Miyin-Launcher.exe", "$stage/metadata.md", "$stage/MiYin-LICENSE.txt", "$stage/MiYin-NOTICE.md" -DestinationPath "$stage.zip" -Force
           # CLI 单独打一个包 —— 只有开发者用，别塞进普通用户下载的主包
           $cli = "miyin-cli-$version"
           New-Item -ItemType Directory -Path $cli -Force | Out-Null
@@ -99,7 +101,22 @@ jobs:
           $isPre = if ($version -match '[a-zA-Z]') { 'true' } else { 'false' }
           "PRERELEASE=$isPre" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
+      - name: 保留已手动发布并核验的同名附件
+        if: github.ref_type == 'tag'
+        id: published
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $releases = gh api "repos/$env:GITHUB_REPOSITORY/releases?per_page=100" | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0) { throw '未能读取已有发行包，停止上传' }
+          $release = $releases | Where-Object { $_.tag_name -ceq $env:GITHUB_REF_NAME }
+          if ($release.assets.name -ccontains $env:ASSET) {
+            'exists=true' | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          }
+
       - name: 附到 Release
+        if: github.ref_type == 'tag' && steps.published.outputs.exists != 'true'
         uses: softprops/action-gh-release@v2
         with:
           files: |
