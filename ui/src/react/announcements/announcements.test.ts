@@ -36,6 +36,8 @@ describe("startup announcement eligibility", () => {
     }
     expect(startupQueue(shipped, "1.0.1")).toEqual([]);
     expect(startupQueue(shipped, "2.1.0")).toEqual([]);
+    expect(startupQueue(shipped, "2.0.1")).toEqual(release);
+    expect(eligibleAnnouncements(shipped, "2.0.1", new Set([release[0].id]), new Set())).toEqual([]);
     expect(eligibleAnnouncements(shipped, "v2.0.0", new Set([release[0].id]), new Set())).toEqual([]);
   });
 
