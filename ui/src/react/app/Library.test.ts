@@ -12,7 +12,7 @@ describe("战役库与投稿提醒", () => {
   });
 
   it("各版本有独立介绍，实况与资源是两条分别核对的链接", () => {
-    expect(catalog).toHaveLength(257);
+    expect(catalog).toHaveLength(260);
     expect(catalog.filter(x => x.videoUrl)).toHaveLength(208);
     expect(new Set(catalog.map(x => x.videoUrl).filter(Boolean)).size).toBe(190);
     expect(new Set(catalog.map(x => x.id)).size).toBe(catalog.length);
@@ -37,6 +37,35 @@ describe("战役库与投稿提醒", () => {
         expect(["www.curseforge.com", "drive.google.com", "pan.baidu.com", "pan.quark.cn", "cloud.189.cn", "wwawu.lanzouu.com"])
           .toContain(page.hostname);
       }
+    }
+  });
+
+  it("按作品名或下载文件名找到对应版本，夸克主链接不沿用旧网盘的提取码", () => {
+    const urls = new Set<string>();
+    for (const [term, id] of [
+      ["AcionMod.zip", 0], ["AI盟友自由之翼DLC1.zip", 1], ["战术军械库（普残）汉化V1.zip", 15],
+      ["自由之翼噩梦难度.rar", 17], ["帝国之翼军械库版v1.2.zip", 170], ["联军之翼", 50],
+      ["苏联之翼1.9正式版", 5004], ["苏联之翼5倍血", 5005], ["苏联之翼1.8挑战版（普残敌人2倍血）", 5006],
+      ["融合之翼", 64], ["噩梦虫心", 77], ["起义狂潮3.0", 67], ["精英虫心v1.9", 91],
+      ["净化者纪元", 107], ["定制兵种诺娃", 128], ["平衡版诺娃（Violet版诺娃）", 129],
+      ["Real-Scale Mass Recall.zip", 192],
+    ] as const) {
+      const entry = searchLibrary(term)[0];
+      expect(entry?.id, term).toBe(id);
+      expect(entry.shareUrl, term).toMatch(/^https:\/\/pan\.quark\.cn\/s\/[a-f0-9]{12}$/);
+      expect(entry.code, term).toBeUndefined();
+      urls.add(entry.shareUrl);
+    }
+    expect(urls.size).toBe(17);
+    expect(searchLibrary("苏联之翼")[0].id).toBe(5004);
+    expect(searchLibrary("苏联之翼1.8 2倍血")[0].id).toBe(5006);
+    expect(searchLibrary("苏联之翼1.8 5倍血")[0].id).toBe(5005);
+    const find = (id: number) => catalog.find(x => x.id === id)!;
+    expect(find(161).extraUrl).toBe(find(77).shareUrl);
+    expect(find(161).extraCode).toBeUndefined();
+    for (const id of [15, 170]) {
+      expect(new URL(find(id).extraUrl!).hostname).toBe("pan.baidu.com");
+      expect(find(id).extraCode).toBeTruthy();
     }
   });
 

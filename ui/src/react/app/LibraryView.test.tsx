@@ -77,6 +77,21 @@ describe("战役库界面", () => {
     expect(copyText).not.toHaveBeenCalled();
   });
 
+  it("苏联之翼的正式版、两种生命倍率及旧改版分列，点击打开各自资源", async () => {
+    act(() => root.render(<Library notify={notify} />));
+    act(() => button(".atlas-list button", "苏联之翼及其改版").click());
+    const versions = document.querySelector(".versions")!;
+    for (const version of ["末影合集", "汉化合辑", "1.6挑战版"]) {
+      expect(versions.textContent).toContain(version);
+    }
+    for (const [label, id] of [["1.9 正式版", 5004], ["5 倍血", 5005], ["2 倍血", 5006]] as const) {
+      act(() => button(".versions button", label).click());
+      expect(document.querySelector("article h2")?.textContent).toContain(label);
+      await act(async () => button("article button", "夸克网盘").click());
+      expect(api.openUrl).toHaveBeenLastCalledWith(catalog.find(x => x.id === id)!.shareUrl);
+    }
+  });
+
   it("战役本体与配套资源各自打开，不把替代更新包误标成本版", async () => {
     act(() => root.render(<Library notify={notify} />));
     const item = catalog.find(x => x.id === 200)!;
