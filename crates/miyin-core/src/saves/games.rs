@@ -1,5 +1,5 @@
 //! 可加载存档只存一处。当前组在游戏目录，其余组在 data/save-games/<组>。
-//! 手动 Banks 备份不复制这些文件，淘汰的存档也不会从副本中复活。
+//! 手动 Banks 备份不复制这些文件。
 use super::{
     Isolation, SavesRoots,
     scan::SKIP_DIRS,
@@ -155,28 +155,23 @@ fn stage_files(
     source: &Path,
     dest: &Path,
     files: &Files,
-    latest_only: bool,
+    check_latest: bool,
 ) -> Result<()> {
-    if !latest_only {
-        for (rel, &stamp) in files {
-            tx.install_game(&dest.join(rel), &source.join(rel), stamp)?;
-        }
-        return Ok(());
-    }
-
-    // BTreeMap 按相对路径有序，修改时间相同时取第一项。
-    if let Some((rel, &stamp)) = files
-        .iter()
-        .min_by_key(|(_, stamp)| std::cmp::Reverse(stamp.modified))
+    // 保留改版组原有的空档保护，时间戳不参与选择要归档或还原的文件。
+    if check_latest
+        && files.len() > 1
+        && let Some((rel, stamp)) = files
+            .iter()
+            .min_by_key(|(_, stamp)| std::cmp::Reverse(stamp.modified))
+        && stamp.size == 0
     {
-        let path = source.join(rel);
-        if files.len() > 1 && stamp.size == 0 {
-            return Err(Error::PackageRejected(format!(
-                "最新存档为空，已停止切换并保留原有存档：{}",
-                path.display()
-            )));
-        }
-        tx.install_game(&dest.join(rel), &path, stamp)?;
+        return Err(Error::PackageRejected(format!(
+            "最新存档为空，已停止切换并保留原有存档：{}",
+            source.join(rel).display()
+        )));
+    }
+    for (rel, &stamp) in files {
+        tx.install_game(&dest.join(rel), &source.join(rel), stamp)?;
     }
     Ok(())
 }
@@ -213,7 +208,6 @@ pub(super) fn exchange(
         for (rel, &stamp) in &live {
             tx.remove_game(&docs.join(rel), stamp)?;
         }
-        // 兼容旧版存下的多份存档，切入时也只恢复最新一份。
         stage_files(tx, &from, &docs, &incoming, is_mod(state, name))?;
         for (rel, &stamp) in &incoming {
             tx.remove_game(&from.join(rel), stamp)?;

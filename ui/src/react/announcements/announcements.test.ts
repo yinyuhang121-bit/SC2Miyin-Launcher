@@ -30,8 +30,8 @@ describe("startup announcement eligibility", () => {
     const release = startupQueue(shipped, "2.0.0");
     expect(release).toHaveLength(1);
     expect(release[0]).toMatchObject({ title: "弥音启动器 2.0", frequency: "once" });
-    for (const text of ["更新说明", "性能", "战役库", "搜索", "存档隔离", "跨账号", "1 份 .SC2Save",
-      "永久删除", "备份", "新手引导", "原作者", "唐天"]) {
+    for (const text of ["更新说明", "性能", "战役库", "搜索", "存档隔离", "各账号、区服", "全部 .SC2Save",
+      "按原目录保留", "备份", "新手引导", "原作者", "唐天"]) {
       expect(JSON.stringify(release[0].blocks)).toContain(text);
     }
     expect(startupQueue(shipped, "1.0.1")).toEqual([]);
