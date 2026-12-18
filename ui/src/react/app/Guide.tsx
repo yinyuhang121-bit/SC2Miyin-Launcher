@@ -26,8 +26,8 @@ const steps: Step[] = [
   },
   {
     view: "wheel", title: "战役库",
-    text: "试着搜索「真实比例虫心」或「Kit」，再点左侧分类缩小范围。展开同名作品可比较版本，右侧可查看玩法、资源和实况。",
-    selector: ".atlas input",
+    text: "在左侧按种族、作者或系列筛选，或搜索「真实比例虫心」「Kit」。在中间选择战役、展开版本，再到右侧查看详情、获取资源或观看实况。",
+    selector: ".atlas-search input",
   },
   {
     view: "mods", title: "模组",

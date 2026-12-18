@@ -106,6 +106,21 @@ describe("战役库与投稿提醒", () => {
     }
   });
 
+  it("作者和系列各只有一个入口，联合作品可按署名查询，旧分类名仍可搜", () => {
+    const [races, authors, series] = filterSections.map(section => section.filters);
+    for (const filters of [authors, series]) {
+      expect(new Set(filters.map(f => f.label)).size).toBe(filters.length);
+      expect(filters.some(f => / 的|的战役$/.test(f.label))).toBe(false);
+    }
+    for (const label of ["扯淡虾米", "gasnek"]) {
+      expect(catalog.filter(authors.find(f => f.label === label)!.accepts).map(x => x.id)).toContain(93);
+    }
+    for (const entry of catalog.filter(x => x.author)) expect(authors.some(f => f.accepts(entry))).toBe(true);
+    expect(catalog.filter(series.find(f => f.label === "肉鸽")!.accepts).map(x => x.id))
+      .toEqual(expect.arrayContaining([5, 51, 52, 92, 93, 115, 189, 4960]));
+    expect(searchLibrary("跨战役与合集")).toEqual(expect.arrayContaining(catalog.filter(races[6].accepts)));
+  });
+
   it("简称、全角、空格、作者、视频别名、英文名与原始包名都可检索", () => {
     for (const [term, ids] of [
       ["真实比例虫心", [90, 194]], ["虫心 真实比例", [90, 194]], ["真实比例虚遗", [112]],

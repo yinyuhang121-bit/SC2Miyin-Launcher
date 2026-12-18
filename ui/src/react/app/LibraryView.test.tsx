@@ -43,6 +43,36 @@ function input(value: string) {
 }
 
 describe("战役库界面", () => {
+  it("从中栏可以逐一选中全部版本，右栏每个资源按钮都指向当前条目", () => {
+    act(() => root.render(<Library notify={notify} />));
+    const entries = new Map(catalog.map(item => [item.name, item]));
+    const visited = new Set<number>();
+    function checkSelection() {
+      const title = document.querySelector("article h2")!.textContent!;
+      const item = entries.get(title)!;
+      expect(item, title).toBeDefined();
+      expect(visited.has(item.id), title).toBe(false);
+      visited.add(item.id);
+      vi.mocked(api.openUrl).mockClear();
+      vi.mocked(copyText).mockClear();
+      const buttons = document.querySelectorAll<HTMLButtonElement>("article .atlas-links button");
+      act(() => buttons.forEach(link => link.click()));
+      const expected = [item.shareUrl, item.extraUrl, item.translationUrl, item.videoUrl].filter(Boolean);
+      expect(vi.mocked(api.openUrl).mock.calls.map(([link]) => link), title).toEqual(expected);
+      expect(vi.mocked(copyText).mock.calls.map(([value]) => value), title).toEqual([item.code, item.extraCode].filter(Boolean));
+    }
+    for (const row of document.querySelectorAll<HTMLButtonElement>(".atlas-row")) {
+      act(() => row.click());
+      const versions = document.querySelectorAll<HTMLButtonElement>(".atlas-list .atlas-versions button");
+      if (!versions.length) checkSelection();
+      for (const version of versions) {
+        act(() => version.click());
+        checkSelection();
+      }
+    }
+    expect(visited.size).toBe(catalog.length);
+  }, 30000);
+
   it("在不同分类粘贴后重查全库，选中行与详情同步，空结果可以清除", () => {
     act(() => root.render(<Library notify={notify} />));
     act(() => button("aside button", "诺娃").click());
@@ -60,34 +90,107 @@ describe("战役库界面", () => {
     expect(document.querySelector("article h2")).toBeTruthy();
   });
 
-  it("展开和收起后保留具体版本，分享和实况分别打开选中条目的链接", async () => {
+  it("左栏三种筛选互相切换，作者显示名称与数量，系列跨作者合并", () => {
     act(() => root.render(<Library notify={notify} />));
-    const group = button(".atlas-list button", "帝国之翼及其改版");
+    expect([...document.querySelectorAll(".atlas-glass > *")].map(node => node.tagName))
+      .toEqual(["ASIDE", "SECTION", "ARTICLE"]);
+    const modes = [...document.querySelectorAll<HTMLInputElement>("aside input[type=radio]")];
+    expect(modes.map(el => el.value)).toEqual(["种族", "作者", "系列"]);
+    const labels = () => [...document.querySelectorAll("aside button span")].map(node => node.textContent);
+    expect(labels()).toEqual(["全部战役", "自由之翼", "虫群之心", "虚空之遗", "诺娃的隐秘行动", "自制战役", "其它"]);
+    act(() => button("aside button", "其它").click());
+    expect(document.querySelector("[role=status]")?.textContent).toBe("7 项");
+    act(() => modes[1].click());
+    expect(labels()).toEqual(expect.arrayContaining(["Amith", "梅莉", "Kit", "Hags50", "坚果", "星辰爱吸猫"]));
+    expect(document.querySelector("aside button svg, aside button img")).toBeNull();
+    expect(document.querySelectorAll("aside button small")).toHaveLength(labels().length);
+    expect(button("aside button", "Kit").querySelector("small")?.textContent).toBe("5");
+    act(() => button("aside button", "Kit").click());
+    expect(document.querySelector("[role=status]")?.textContent).toBe("5 项");
+    expect(document.querySelector(".atlas-list")?.textContent).toContain("因子之翼");
+    input("因子之翼");
+    expect(button("aside button", "Kit").querySelector("small")?.textContent).toBe("1");
+    input("");
+    expect(button("aside button", "Kit").querySelector("small")?.textContent).toBe("5");
+    act(() => modes[2].click());
+    expect(labels()).toContain("换族");
+    expect(labels().filter(label => label?.includes("肉鸽"))).toEqual(["肉鸽"]);
+    act(() => button("aside button", "肉鸽").click());
+    expect(document.querySelector("[role=status]")?.textContent).toBe("12 项");
+    expect(document.querySelector(".atlas-versions")?.textContent).toMatch(/Hags50.*Redfrog.*疯狂星期四/);
+    input("真实比例虫心");
+    expect(document.querySelector("[role=status]")?.textContent).toBe("找到 2 项");
+    expect(document.querySelector(".atlas-versions")?.textContent).toContain("1.8 翻译补全");
+  });
+
+  it("中栏展开和收起时保留具体版本，右栏仅有详情、资源和实况", async () => {
+    act(() => root.render(<Library notify={notify} />));
+    const group = button(".atlas-list button", "帝国之翼");
     act(() => group.click());
-    act(() => button(".versions button", "轻享版").click());
+    expect(document.querySelector("article h2")?.textContent).toBe("帝国之翼");
+    expect(document.querySelectorAll(".atlas-list .atlas-versions button")).toHaveLength(3);
+    expect([...document.querySelectorAll(".atlas-versions small")].map(node => node.textContent))
+      .toEqual(["子神", "Misuki", "星辰爱吸猫、坚果"]);
+    expect(document.querySelector("article .atlas-versions")).toBeNull();
+    act(() => button(".atlas-list .atlas-versions button", "轻享版").click());
+    expect(document.querySelector(".atlas-info")?.textContent).toContain("噩梦关卡");
     act(() => group.click());
-    expect(group.getAttribute("aria-current")).toBe("true");
+    expect(group.getAttribute("aria-pressed")).toBe("true");
+    expect(group.getAttribute("aria-expanded")).toBe("false");
+    expect(group.textContent).toContain("轻享版 1.6");
+    expect(document.querySelector(".atlas-versions")).toBeNull();
+    expect(document.querySelector("article h2")?.textContent).toBe("帝国之翼轻享版");
     act(() => group.click());
-    expect(document.querySelector(".versions [aria-pressed=true]")?.textContent).toContain("轻享版");
+    expect(group.getAttribute("aria-expanded")).toBe("true");
+    expect(document.querySelector(".atlas-versions [aria-pressed=true]")?.textContent).toContain("轻享版");
     const item = catalog.find(x => x.id === 171)!;
+    expect(document.querySelectorAll(".atlas-links button")).toHaveLength(2);
     expect(document.querySelectorAll("article button")).toHaveLength(2);
-    await act(async () => button("article button", "夸克网盘").click());
-    await act(async () => button("article button", "观看").click());
+    await act(async () => button(".atlas-links button", "下载").click());
+    await act(async () => button(".atlas-links button", "观看").click());
     expect(vi.mocked(api.openUrl).mock.calls).toEqual([[item.shareUrl], [item.videoUrl]]);
     expect(copyText).not.toHaveBeenCalled();
   });
 
+  it("Ctrl+F 搜索后可用方向键进出中栏版本，右栏随选中项更新", () => {
+    act(() => root.render(<Library notify={notify} />));
+    const key = (name: string, ctrlKey = false) => act(() => {
+      document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: name, ctrlKey, bubbles: true }));
+    });
+    const field = document.querySelector('input[type="search"]')!;
+    key("f", true);
+    expect(document.activeElement).toBe(field);
+    input("真实比例虫心");
+    key("ArrowDown");
+    expect(document.activeElement).toBe(document.querySelector(".atlas-row"));
+    key("ArrowDown");
+    key("ArrowDown");
+    const second = button(".atlas-versions button", "1.8 翻译补全");
+    expect(document.activeElement).toBe(second);
+    act(() => second.click());
+    expect(document.querySelector("article h2")?.textContent).toBe("真实比例虫群之心翻译补全");
+    expect(document.querySelector("article .atlas-links")?.textContent).toContain("1.8 翻译补全");
+    key("ArrowUp");
+    key("ArrowUp");
+    key("ArrowUp");
+    expect(document.activeElement).toBe(field);
+    key("Escape");
+    expect(document.querySelector("[role=status]")?.textContent).toBe("260 项");
+  });
+
   it("苏联之翼的正式版、两种生命倍率及旧改版分列，点击打开各自资源", async () => {
     act(() => root.render(<Library notify={notify} />));
-    act(() => button(".atlas-list button", "苏联之翼及其改版").click());
-    const versions = document.querySelector(".versions")!;
+    act(() => button(".atlas-list button", "苏联之翼").click());
+    const versions = document.querySelector(".atlas-versions")!;
     for (const version of ["末影合集", "汉化合辑", "1.6挑战版"]) {
       expect(versions.textContent).toContain(version);
     }
-    for (const [label, id] of [["1.9 正式版", 5004], ["5 倍血", 5005], ["2 倍血", 5006]] as const) {
-      act(() => button(".versions button", label).click());
-      expect(document.querySelector("article h2")?.textContent).toContain(label);
-      await act(async () => button("article button", "夸克网盘").click());
+    for (const [label, id] of [["1.9 正式版", 5004], ["1.8 高血量版", 5005], ["1.8 挑战版", 5006]] as const) {
+      const version = button(".atlas-versions button", label);
+      expect(version.querySelector("small")).toBeNull();
+      act(() => version.click());
+      expect(document.querySelector("article h2")?.textContent).toBe(catalog.find(x => x.id === id)!.name);
+      await act(async () => button(".atlas-links button", "下载").click());
       expect(api.openUrl).toHaveBeenLastCalledWith(catalog.find(x => x.id === id)!.shareUrl);
     }
   });
@@ -101,7 +204,7 @@ describe("战役库界面", () => {
     expect(vi.mocked(api.openUrl).mock.calls).toEqual([[item.shareUrl], [item.extraUrl]]);
     expect(copyText).not.toHaveBeenCalled();
     expect(document.querySelector("article")?.textContent).not.toContain(item.code);
-    await act(async () => button("article button", "复制").click());
+    await act(async () => document.querySelector<HTMLButtonElement>(".atlas-copy")!.click());
     expect(copyText).toHaveBeenCalledWith(item.code);
     expect(notify).toHaveBeenCalledWith("success", "已复制提取码");
     input("地堡之遗汉化版0.13RB5");
@@ -113,12 +216,15 @@ describe("战役库界面", () => {
     act(() => root.render(<Library notify={notify} />));
     const item = catalog.find(x => x.id === 57)!;
     input(item.name);
+    expect(document.querySelector(".atlas-resource")?.textContent).not.toMatch(/百度网盘|复制提取码/);
     for (const name of ["噩梦版", "普残汉化版", "观看实况"]) {
       await act(async () => button("article button", name).click());
     }
     expect(vi.mocked(api.openUrl).mock.calls).toEqual([[item.shareUrl], [item.extraUrl], [item.videoUrl]]);
     for (const label of ["噩梦版", "普残汉化版"]) {
       const control = document.querySelector<HTMLButtonElement>('article button[aria-label="复制' + label + '提取码"]')!;
+      expect(control.previousElementSibling?.textContent).toContain(label);
+      expect(control.previousElementSibling?.getAttribute("title")).toBe("百度网盘");
       await act(async () => control.click());
     }
     expect(vi.mocked(copyText).mock.calls).toEqual([[item.code], [item.extraCode]]);
