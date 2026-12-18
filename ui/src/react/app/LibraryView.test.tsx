@@ -252,7 +252,24 @@ describe("战役库界面", () => {
     expect(document.querySelector("article")?.textContent).toContain("Deep Dark Fantasies UPL.SC2Mod");
   });
 
-  it("日间可直接打开最新视频，跨过 18:01 和午夜正确更新，断网时明确提示", async () => {
+});
+
+describe("首页投稿提醒", () => {
+  const key = "miyin.support.clickedCycle";
+  afterEach(() => {
+    vi.restoreAllMocks();
+    localStorage.removeItem(key);
+  });
+
+  function mountAt(time: string) {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(time + "+08:00"));
+    vi.mocked(api.latestSc2Video).mockResolvedValue("https://www.bilibili.com/video/BV1234567890/");
+    act(() => root.render(<Support notify={notify} />));
+    return document.querySelector("button")!;
+  }
+
+  it("18:00 仍可点击，18:01 重新查询，断网点击后本轮不再显示气泡", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-12-17T10:00:59Z"));
     vi.mocked(api.latestSc2Video).mockResolvedValue(null)
@@ -265,6 +282,7 @@ describe("战役库界面", () => {
     act(() => icon.focus());
     await act(async () => icon.click());
     await act(async () => icon.click());
+    expect(localStorage.getItem(key)).toBeNull();
     expect(api.latestSc2Video).toHaveBeenCalledTimes(1);
     expect(api.openUrl).toHaveBeenCalledTimes(2);
     expect(api.openUrl).toHaveBeenCalledWith("https://www.bilibili.com/video/BV1234567890/");
@@ -272,10 +290,67 @@ describe("战役库界面", () => {
     expect(icon.textContent).toBe("点它");
     expect(api.latestSc2Video).toHaveBeenCalledTimes(2);
     await act(async () => icon.click());
+    expect(icon.textContent).toBe("");
     expect(notify).toHaveBeenCalledWith("info", expect.stringContaining("无法获取最新视频"));
     expect(api.openUrl).toHaveBeenLastCalledWith("https://space.bilibili.com/32724316/video");
     vi.setSystemTime(new Date("2026-12-17T16:00:00Z"));
     act(() => { document.dispatchEvent(new Event("visibilitychange")); });
     expect(icon.textContent).toBe("");
+  });
+
+  it("未点击时跨午夜与次日白天持续提醒，18:00 隐藏一分钟", () => {
+    const icon = mountAt("2026-12-20T23:59:59");
+    act(() => icon.focus());
+    act(() => { vi.advanceTimersByTime(1000); });
+    expect(icon.textContent).toBe("点它");
+    vi.setSystemTime(new Date("2026-12-21T17:59:59+08:00"));
+    act(() => { window.dispatchEvent(new Event("focus")); });
+    expect(icon.textContent).toBe("点它");
+    act(() => { vi.advanceTimersByTime(1000); });
+    expect(icon.textContent).toBe("");
+    expect(icon.disabled).toBe(false);
+    act(() => { vi.advanceTimersByTime(60_000); });
+    expect(icon.textContent).toBe("点它");
+    expect(localStorage.getItem(key)).toBeNull();
+  });
+
+  it("点击后立即隐藏，跨午夜重新打开仍记得点击，下一轮恢复", async () => {
+    const icon = mountAt("2026-12-31T20:00:00");
+    expect(icon.textContent).toBe("点它");
+    await act(async () => icon.querySelector("span")!.click());
+    expect(icon.textContent).toBe("");
+    expect(localStorage.getItem(key)).toBe(String(Date.parse("2026-12-31T18:01:00+08:00")));
+    act(() => root.render(null));
+    vi.setSystemTime(new Date("2027-01-01T12:00:00+08:00"));
+    act(() => root.render(<Support notify={notify} />));
+    const reopened = document.querySelector("button")!;
+    expect(reopened.textContent).toBe("");
+    await act(async () => reopened.click());
+    expect(api.openUrl).toHaveBeenCalledTimes(2);
+    vi.setSystemTime(new Date("2027-01-01T18:01:00+08:00"));
+    act(() => { document.dispatchEvent(new Event("visibilitychange")); });
+    expect(reopened.textContent).toBe("点它");
+  });
+
+  it("次日上午的点击计入前一天开始的提醒，其他窗口点击也会同步", () => {
+    const icon = mountAt("2027-01-04T08:30:00");
+    expect(icon.textContent).toBe("点它");
+    const start = String(Date.parse("2027-01-03T18:01:00+08:00"));
+    localStorage.setItem(key, start);
+    act(() => { window.dispatchEvent(new StorageEvent("storage", { key, newValue: start })); });
+    expect(icon.textContent).toBe("");
+  });
+
+  it("无法访问本地存储时，在本次启动中切换页面仍不会重复提示", async () => {
+    vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => { throw new Error("blocked"); });
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("blocked"); });
+    const icon = mountAt("2027-01-05T12:00:00");
+    await act(async () => icon.click());
+    act(() => root.render(null));
+    act(() => root.render(<Support notify={notify} />));
+    expect(document.querySelector("button")!.textContent).toBe("");
+    vi.setSystemTime(new Date("2027-01-05T18:01:00+08:00"));
+    act(() => { window.dispatchEvent(new Event("focus")); });
+    expect(document.querySelector("button")!.textContent).toBe("点它");
   });
 });

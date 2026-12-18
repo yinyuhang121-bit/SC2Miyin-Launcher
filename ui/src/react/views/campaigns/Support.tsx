@@ -32,9 +32,37 @@ function ThumbUpIcon() {
     </svg>
   );
 }
+
+const minute = 60_000;
+const day = 1440 * minute;
+const startOffset = ((18 - 8) * 60 + 1) * minute; // 北京时间 18:01，即 UTC 10:01。
+const clickedKey = "miyin.support.clickedCycle";
+let clickedInSession: number | undefined;
+
+// 同一轮跨过午夜，按最近一次 18:01 的时间戳识别，不受系统时区影响。
+function cycleStart(now: number) {
+  return Math.floor((now - startOffset) / day) * day + startOffset;
+}
+
 export function reminder(now: number) {
-  const minutes = (Math.floor(now / 60000) + 8 * 60) % 1440;
-  return minutes >= 18 * 60 + 1;
+  const start = cycleStart(now);
+  if (now >= start + day - minute || start === clickedInSession) return false;
+  try {
+    return localStorage.getItem(clickedKey) !== String(start);
+  } catch {
+    return true;
+  }
+}
+
+function rememberClick(now: number) {
+  if (!reminder(now)) return;
+  const start = cycleStart(now);
+  try {
+    localStorage.setItem(clickedKey, String(start));
+  } catch {
+    // 本地存储不可用时，切换战役页仍记住本轮点击。
+    clickedInSession = start;
+  }
 }
 
 // 只在内存中短暂复用结果。预取、悬停和点击共享同一次查询，18:01 不沿用之前的投稿。
@@ -42,10 +70,8 @@ let cached: { at: number; expires: number; request: Promise<string | null> } | u
 function latestVideo() {
   const now = Date.now();
   if (cached && now >= cached.at && now < cached.expires) return cached.request;
-  const day = 86400000;
-  const untilReminder = day - ((now - (10 * 60 + 1) * 60000) % day);
   const request = api.latestSc2Video().catch(() => null);
-  cached = { at: now, expires: now + Math.min(untilReminder, 5 * 60000), request };
+  cached = { at: now, expires: Math.min(cycleStart(now) + day, now + 5 * minute), request };
   void request.then(url => {
     if (!url && cached?.request === request) {
       cached.expires = Math.min(cached.expires, Date.now() + 10000);
@@ -64,18 +90,25 @@ export function Support({ notify }: Pick<CampaignsHost, "notify">) {
       const now = Date.now();
       setActive(reminder(now));
       if (!document.hidden) void latestVideo();
-      timer = window.setTimeout(tick, 60000 - now % 60000);
+      timer = window.setTimeout(tick, minute - now % minute);
+    };
+    const syncClick = (event: StorageEvent) => {
+      if (event.key === clickedKey) setActive(reminder(Date.now()));
     };
     tick();
     window.addEventListener("focus", tick);
+    window.addEventListener("storage", syncClick);
     document.addEventListener("visibilitychange", tick);
     return () => {
       window.clearTimeout(timer);
       window.removeEventListener("focus", tick);
+      window.removeEventListener("storage", syncClick);
       document.removeEventListener("visibilitychange", tick);
     };
   }, []);
   async function visit() {
+    rememberClick(Date.now());
+    setActive(false);
     setBusy(true);
     try {
       const url = await latestVideo();

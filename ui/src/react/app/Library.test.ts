@@ -5,9 +5,14 @@ import catalog from "./catalog.json";
 import { filterSections, groupEntries, searchLibrary } from "./librarySearch";
 
 describe("战役库与投稿提醒", () => {
-  it("北京时间每天 18:01 开始，午夜结束", () => {
-    for (const [time, on] of [["10:00:59", false], ["10:01:00", true], ["15:59:59", true], ["16:00:00", false]] as const) {
-      expect(reminder(Date.parse("2026-12-17T" + time + "Z"))).toBe(on);
+  it("北京时间 18:01 至次日 18:00 前持续提醒，跨年与午夜不重置", () => {
+    for (const [time, on] of [
+      ["2026-12-31T18:00:59.999", false], ["2026-12-31T18:01:00", true],
+      ["2026-12-31T23:59:59", true], ["2027-01-01T00:00:00", true],
+      ["2027-01-01T12:00:00", true], ["2027-01-01T17:59:59.999", true],
+      ["2027-01-01T18:00:00", false], ["2027-01-01T18:01:00", true],
+    ] as const) {
+      expect(reminder(Date.parse(time + "+08:00")), time).toBe(on);
     }
   });
 

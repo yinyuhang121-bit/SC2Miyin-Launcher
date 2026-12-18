@@ -44,7 +44,8 @@ ui/src/
 - `StartupAnnouncements` 在用户关闭版本公告时才记录已读。自动更新弹窗优先，公告结束后再显示引导。
   `Guide.tsx` 以实际控件为目标。完成后将 `miyin.guide.complete` 存入当前应用的本地存储，
   「稍后再学」只关闭本次引导。本地存储不可用时仍能完成本次引导。
-- `views/campaigns/Support.tsx` 按北京时间显示晚间提醒。点击时调用 `latest_sc2_video`，
+- `views/campaigns/Support.tsx` 按北京时间每天 18:01 开始提醒，次日 18:00 结束。
+  点击后在本地记录本轮起始时间，跨午夜或重启不再提示。点赞入口始终保留，点击时调用 `latest_sc2_video`，
   仅查询 UID 32724316 的公开投稿。无法查询时提示用户并转到该用户的投稿列表。
 
 ## 两条边界（越了必出事）
