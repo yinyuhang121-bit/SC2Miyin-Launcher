@@ -24,40 +24,24 @@ function matches(minVersion: string | undefined, maxVersion: string | undefined,
 }
 
 describe("startup announcement eligibility", () => {
-  it("只在 2.0 首次打开时介绍本版功能并致谢原作者", async () => {
+  it("本地体验版新装、升级和重启均不弹旧版更新公告", async () => {
     const { startupQueue } = await import("./startupQueue");
     const shipped = parseStartupAnnouncements(shippedAnnouncements);
-    const release = startupQueue(shipped, "2.0.0");
-    expect(release).toHaveLength(1);
-    expect(release[0]).toMatchObject({ title: "弥音启动器 2.0", frequency: "once" });
-    for (const text of ["更新说明", "性能", "战役库", "搜索", "存档隔离", "各账号、区服", "全部 .SC2Save",
-      "按原目录保留", "备份", "新手引导", "原作者", "唐天"]) {
-      expect(JSON.stringify(release[0].blocks)).toContain(text);
+    expect(shipped).toEqual([]);
+    for (const version of ["2.0.0", "2.0.1", "2.0.2", "v2.0.2"]) {
+      expect(startupQueue(shipped, version)).toEqual([]);
     }
-    expect(startupQueue(shipped, "1.0.1")).toEqual([]);
-    expect(startupQueue(shipped, "2.1.0")).toEqual([]);
-    expect(startupQueue(shipped, "2.0.1")).toEqual(release);
-    expect(eligibleAnnouncements(shipped, "2.0.1", new Set([release[0].id]), new Set())).toEqual([]);
-    expect(eligibleAnnouncements(shipped, "v2.0.0", new Set([release[0].id]), new Set())).toEqual([]);
   });
 
-  it("2.0.2 只显示新公告，升级与首次安装均在关闭后记住", async () => {
+  it("保留后续按版本投放公告的能力，同一 ID 只显示一次", async () => {
     const { recordShown, startupQueue } = await import("./startupQueue");
-    const shipped = parseStartupAnnouncements(shippedAnnouncements);
-    const next = startupQueue(shipped, "2.0.2");
-    expect(next).toHaveLength(1);
-    expect(next[0]).toMatchObject({ id: "release-2.0.2", title: "弥音启动器 2.0.2", frequency: "once" });
-    for (const text of ["269", "换族", "杀戮际霸", "快捷键", "15 格", "恢复上次保存", "全部 .SC2Save", "唐天"]) {
-      expect(JSON.stringify(next[0].blocks)).toContain(text);
-    }
-    recordShown(startupQueue(shipped, "2.0.1")[0]);
-    expect(startupQueue(shipped, "v2.0.2")).toEqual(next);
-    recordShown(next[0]);
+    const notes = parseStartupAnnouncements([{ ...item, minVersion: "2.0.2", maxVersion: "2.0.2" }]);
+    expect(startupQueue(notes, "2.0.1")).toEqual([]);
+    expect(startupQueue(notes, "v2.0.2")).toEqual(notes);
+    recordShown(notes[0]);
     sessionStorage.clear();
     vi.resetModules();
-    const restarted = await import("./startupQueue");
-    expect(restarted.startupQueue(shipped, "2.0.2")).toEqual([]);
-    expect(eligibleAnnouncements(shipped, "2.0.3", new Set(), new Set())).toEqual([]);
+    expect((await import("./startupQueue")).startupQueue(notes, "2.0.2")).toEqual([]);
   });
 
   it("matches inclusive ranges using launcher and SemVer prerelease ordering", () => {

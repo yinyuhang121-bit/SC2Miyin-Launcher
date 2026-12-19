@@ -6,17 +6,17 @@ import type {
   InstalledCampaign,
   Installation,
   SaveBackup,
-  SaveIsolation,
   SaveSet,
   SlotView,
   Staged,
   UpdateCheck,
   UpdateProgress,
 } from "../../../api/types";
-import { useDevMode } from "../../lib/devMode";
+import type { GuideId } from "../../app/guideSteps";
 import { usePermissionGate } from "../../state/usePermission";
+import type { SaveIsolationState } from "../../state/useSaves";
 import { useStyleMode } from "../../state/useStyle";
-import { Button, Sheet } from "../../ui";
+import { Button, Checkbox, Sheet } from "../../ui";
 import { IncrementalPatchBackups } from "./IncrementalPatchBackups";
 import { ToolsPanel } from "./ToolsPanel";
 import { UpdatePanel } from "./UpdatePanel";
@@ -28,10 +28,11 @@ export interface SettingsViewProps {
   installation: Installation | null;
   libraryRoot: string;
   isDesktop: boolean;
+  enhanced: boolean;
   installedCampaigns: InstalledCampaign[];
   saves: SaveSet | null;
   saveBackups: SaveBackup[];
-  saveIsolation: SaveIsolation;
+  saveIsolation: SaveIsolationState;
   /** 隔离状态文件读不出来时的提示（后端 `Isolation.warning`），没有就是 null。 */
   saveIsolationWarning?: string | null;
   slots: SlotView[];
@@ -62,10 +63,8 @@ export interface SettingsViewProps {
     checkUpdate: () => void;
     downloadUpdate: () => void;
     applyUpdate: () => void;
-    /** 进开发者房间（控件的展示台）。 */
-    openRoom: () => void;
-    /** 进开发者页（ide.html，独立的 React 入口）。 */
-    openDevPage: () => void;
+    setEnhanced: (enabled: boolean) => void;
+    replayGuide: (id: GuideId) => void;
   };
 }
 
@@ -79,7 +78,6 @@ export interface SettingsViewProps {
 export function SettingsView(props: SettingsViewProps) {
   const { installation, saves, saveIsolation, saveBackups, busy, actions } = props;
   const [styleMode, setStyleMode] = useStyleMode();
-  const [devMode, setDevMode] = useDevMode();
   /** 提权闸门：「全部停用」也是写盘动作。 */
   const permission = usePermissionGate();
   /** 开启隔离要二次确认：它会按战役整套替换 Banks。 */
@@ -124,7 +122,25 @@ export function SettingsView(props: SettingsViewProps) {
   ].filter((row) => Boolean(row.value));
 
   return (
-    <div className="page">
+    <div className="page settings">
+      <section className="card panel preferences">
+        <div className="panel__head">
+          <Checkbox name="enhanced" checked={props.enhanced} onChange={actions.setEnhanced}>
+            增强模式
+          </Checkbox>
+          <span className="version">{props.enhanced ? "已显示" : "已隐藏"}模组、存档和开发入口</span>
+        </div>
+        <div className="panel__head">
+          <h3 className="panel__title">重看引导</h3>
+          <div className="panel__actions">
+            <Button variant="tonal" onClick={() => actions.replayGuide("campaigns")}>导入 Mod</Button>
+            <Button variant="tonal" onClick={() => actions.replayGuide("manage")}>管理 Mod</Button>
+            <Button variant="tonal" onClick={() => actions.replayGuide("wheel")}>战役库</Button>
+            <Button variant="tonal" onClick={() => actions.replayGuide("hotkeys")}>快捷键设置</Button>
+          </div>
+        </div>
+      </section>
+
       <section className="card panel stylepick">
         <header className="panel__head">
           <h3 className="panel__title">界面样式</h3>
@@ -262,7 +278,18 @@ export function SettingsView(props: SettingsViewProps) {
         </section>
       )}
 
-      <section className="card panel">
+      {/* 状态文件坏了：后端不再静默当「关着」，这里把它原样摆出来（别让用户以为分组凭空没了） */}
+      {props.saveIsolationWarning && (
+        <p
+          className="m-0 rounded-[var(--radius-md)] border border-[color-mix(in_srgb,var(--warning)_45%,transparent)] bg-[var(--warning-soft)] p-4 text-[12.5px] leading-relaxed text-on-surface"
+          role="alert"
+        >
+          <strong className="text-[var(--warning)]">存档隔离状态读取失败：</strong>
+          {props.saveIsolationWarning}
+        </p>
+      )}
+
+      {props.enhanced && <section className="card panel">
         <header className="panel__head">
           <h3 className="panel__title">存档</h3>
           <span className="version">我的文档 / StarCraft II / Accounts/&lt;账号&gt;/&lt;地域&gt;/Banks</span>
@@ -278,25 +305,13 @@ export function SettingsView(props: SettingsViewProps) {
           <p className="hint">正在使用「{saveIsolation.active}」分组。</p>
         )}
 
-
-        {/* 状态文件坏了：后端不再静默当「关着」，这里把它原样摆出来（别让用户以为分组凭空没了） */}
-        {props.saveIsolationWarning && (
-          <p
-            className="m-0 rounded-[var(--radius-md)] border border-[color-mix(in_srgb,var(--warning)_45%,transparent)] bg-[var(--warning-soft)] p-4 text-[12.5px] leading-relaxed text-on-surface"
-            role="alert"
-          >
-            <strong className="text-[var(--warning)]">存档隔离状态读取失败：</strong>
-            {props.saveIsolationWarning}
-          </p>
-        )}
-
-        {/* 按战役隔离：**默认关着**，用户主动打开才生效。开关只留在这里，分组列表就在下方。 */}
+        {/* 手动重新开启仍需确认。 */}
         <div className="isolation">
           <label className="isolation__switch">
             <input
               type="checkbox"
-              checked={saveIsolation.enabled}
-              disabled={busy}
+              checked={saveIsolation.enabled && !saveIsolation.pending}
+              disabled={busy || saveIsolation.pending}
               onChange={(event) => {
                 // 开启会按战役整套替换 Banks，先弹确认；关闭会保存当前组
                 if (event.target.checked) setConfirmIsolation(true);
@@ -309,7 +324,7 @@ export function SettingsView(props: SettingsViewProps) {
             {saveIsolation.enabled && saveIsolation.manage_saves === false && (
               <strong>旧版仅隔离 Banks。请先关闭，再重新开启以将游戏存档纳入隔离。</strong>
             )}
-            默认关闭。开启时将已有存档归入「原版」。请从战役页开始游戏，切换改版或自制战役时，进度和可加载存档一起切换。
+            新安装默认开启。首次归组时将已有存档归入「原版」。请从战役页开始游戏，切换改版或自制战役时，进度和可加载存档一起切换。
             切换存档组时，各账号、区服的全部 .SC2Save 都按原目录保留。
             Banks 进度整套保留，原版存档不清理。游玩期间不自动清理，关闭隔离会保存当前组。
           </p>
@@ -369,7 +384,7 @@ export function SettingsView(props: SettingsViewProps) {
             </ul>
           </>
         )}
-      </section>
+      </section>}
 
       {confirmDeactivate && (
         <Sheet
@@ -392,7 +407,7 @@ export function SettingsView(props: SettingsViewProps) {
       )}
 
       {/* 开隔离前问一句：它会改写用户存档 */}
-      {confirmIsolation && (
+      {props.enhanced && confirmIsolation && (
         <Sheet
           title="开启「按战役隔离存档」？"
           onClose={() => setConfirmIsolation(false)}
@@ -420,49 +435,6 @@ export function SettingsView(props: SettingsViewProps) {
           </p>
         </Sheet>
       )}
-
-      <section className="card panel">
-        <header className="panel__head">
-          <h3 className="panel__title">开发者</h3>
-          <span className="version">实验</span>
-        </header>
-
-        <div className="isolation">
-          <label className="isolation__switch">
-            <input
-              type="checkbox"
-              checked={devMode}
-              onChange={(event) => setDevMode(event.target.checked)}
-            />
-            <span>开发者模式</span>
-          </label>
-          <p className="hint">
-            开启后此处会显示两个入口。该设置只保存在本机，更换设备后需重新开启；不会影响普通用户。
-          </p>
-        </div>
-
-        {devMode ? (
-          <>
-            <p className="hint">
-              <strong>开发者房间</strong>用于展示所有控件：新控件需先在房间中确认外观与交互，之后才能用于正式界面。
-            </p>
-            <p className="hint">
-              <strong>开发者页</strong>是面向包作者的工作台：扫描游戏目录、勾选要打包的内容、按行读取文本文件。
-              地图和模组等二进制文件会提示无法直接打开及可用的打开方式。版本管理尚未接入，对应区域标记为「示例」。
-            </p>
-            <p className="about__actions">
-              <Button variant="primary" onClick={actions.openRoom}>
-                进入开发者房间
-              </Button>
-              <Button variant="tonal" onClick={actions.openDevPage}>
-                打开开发者页
-              </Button>
-            </p>
-          </>
-        ) : (
-          <p className="hint">打开「开发者模式」后，这里会出现「开发者房间」与「开发者页」两个入口。</p>
-        )}
-      </section>
 
       <ToolsPanel notify={props.notify} />
 

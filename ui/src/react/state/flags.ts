@@ -7,10 +7,10 @@
  * - `?view=settings` 直接进某一页
  * - `?theme=light|dark` 强制一次主题（不写进 localStorage）
  * - `?noupdate=1` 跳过启动时的自动检查
- * - `#room` 直接进开发者房间（仍要求开发者模式开着，调试入口不是后门）
+ * - `#room` 直接进开发者房间（仍要求增强模式开着，调试入口不是后门）
  */
 
-/** 顶层视图。"room" 是开发者房间：它不在页签里，从设置页的开发者模式进。 */
+/** 顶层视图。"room" 是开发者房间：它不在页签里，仅供增强模式调试。 */
 export type ViewId =
   | "campaigns"
   | "wheel"
@@ -21,7 +21,7 @@ export type ViewId =
   | "room"
   | "install";
 
-/** 页签里认得的那几页；room 只能从设置页进。 */
+/** 页签里认得的那几页；room 使用独立调试入口。 */
 const VIEWS: ViewId[] = ["campaigns", "wheel", "custom", "hotkeys", "mods", "settings", "install"];
 
 /** `?view=` 指向的顶层页；认不出来就是战役页。 */
@@ -41,7 +41,7 @@ export function skipsAutoUpdate(search: string): boolean {
   return new URLSearchParams(search).has("noupdate");
 }
 
-/** `#room` 只在开发者模式开着时生效。 */
+/** `#room` 只在增强模式开着时生效。 */
 export function wantsRoom(hash: string, devMode: boolean): boolean {
   return devMode && hash.includes("room");
 }

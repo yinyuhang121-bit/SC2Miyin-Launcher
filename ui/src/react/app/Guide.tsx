@@ -1,96 +1,179 @@
-import { useEffect, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 
-import type { ViewId } from "../lib/router";
+import type { SlotView } from "../../api/types";
+import { navigate, setParams, useRoute, type ViewId } from "../lib/router";
+import { Button } from "../ui";
+import { guides, type GuideId, type GuideStep } from "./guideSteps";
+import "./guide.css";
 
-const completeKey = "miyin.guide.complete";
-type Step = { view: ViewId; title: string; text: string; selector?: string };
+function initialStep(id: GuideId) {
+  try {
+    // 旧的八步引导覆盖导入、战役库和快捷键。首次成功导入后的管理引导是新增内容。
+    const legacy = id !== "manage" && localStorage.getItem("miyin.guide.complete");
+    return legacy || localStorage.getItem(`miyin.guide.${id}.complete`) ? -1 : 0;
+  } catch {
+    return 0;
+  }
+}
 
-const steps: Step[] = [
-  {
-    view: "campaigns", title: "战役 · 导入战役包",
-    text: "先确认游戏目录，再点「导入战役包」或将压缩包拖入窗口。在预览中核对战役归属与版本，确认后再安装。",
-    selector: ".section-head__actions .btn-primary, .empty__actions .btn-primary",
-  },
-  {
-    view: "campaigns", title: "切换改版",
-    text: "点开战役封面，选中已导入的改版并启用。多个版本可以共存，也可以随时切回原版。切换前请退出游戏。",
-    selector: ".grid .slot",
-  },
-  {
-    view: "custom", title: "自制战役",
-    text: "独立战役包从这里导入。启用后会写入 Maps/CustomCampaigns，选择关卡即可启动游戏。",
-  },
-  {
-    view: "hotkeys", title: "快捷键设置",
-    text: "选择游戏热键档，按种族或战役查找指令。改完记得保存，再切换到其他战役。",
-  },
-  {
-    view: "wheel", title: "战役库",
-    text: "在左侧按种族、作者或系列筛选，或搜索「真实比例虫心」「Kit」。在中间选择战役、展开版本，再到右侧查看详情、获取资源或观看实况。",
-    selector: ".atlas-search input",
-  },
-  {
-    view: "mods", title: "模组",
-    text: "这里可以管理独立模组，检查启用状态与冲突。战役改版仍在「战役」页切换。",
-  },
-  {
-    view: "saves", title: "存档",
-    text: "查看各个游戏账号下的存档和 Banks 进度文件。退出游戏后重新扫描，可以看到最新记录。",
-  },
-  {
-    view: "settings", title: "设置",
-    text: "在这里更改游戏目录、管理更新和存档隔离。开启隔离前请备份并阅读保留规则。「开发」是面向制作者的实验工具。",
-  },
-];
+/** 进度由外壳保留，刷新战役库或临时打开弹窗不会重置步骤。 */
+export function useGuides(slots: SlotView[]) {
+  const [sample, setSample] = useState(-1);
+  const [progress, setProgress] = useState(() => ({
+    campaigns: initialStep("campaigns"),
+    manage: initialStep("manage"),
+    wheel: initialStep("wheel"),
+    hotkeys: initialStep("hotkeys"),
+  }));
 
-export function Guide({ paused, view, go }: { paused: boolean; view: ViewId; go: (id: ViewId) => void }) {
-  const [index, setIndex] = useState(() => {
-    try {
-      return localStorage.getItem(completeKey) ? -1 : 0;
-    } catch {
-      return 0;
+  function move(id: GuideId, index: number) {
+    if (id === "manage" && sample >= 0) {
+      setSample(index);
+      return;
     }
-  });
-  const step = paused ? undefined : steps[index];
-
-  useEffect(() => {
-    if (!step || step.view !== view) return;
-    const target = (step.selector && document.querySelector(step.selector))
-      || document.querySelector(`.tabs [data-view="${view}"]`);
-    target?.classList.add("tour-target");
-    target?.scrollIntoView?.({ block: "nearest" });
-    return () => target?.classList.remove("tour-target");
-  }, [step, view]);
-
-  if (!step) return null;
-
-  function move(next: number) {
-    if (next === steps.length) {
+    if (index < 0) {
       try {
-        localStorage.setItem(completeKey, "1");
+        localStorage.setItem(`miyin.guide.${id}.complete`, "1");
       } catch {
-        // 禁用了本地存储时，当前会话仍可正常结束引导。
+        // 本地存储不可用时仍记住本次会话。
       }
-      setIndex(-1);
-      go("campaigns");
+    }
+    setProgress(current => ({ ...current, [id]: index }));
+  }
+
+  function replay(id: GuideId) {
+    const slot = id === "manage" ? slots.find(item => item.variants.length) : undefined;
+    setSample(id === "manage" && !slot ? 0 : -1);
+    if (id !== "manage" || slot) setProgress(current => ({ ...current, [id]: 0 }));
+    if (id === "campaigns" || id === "manage") {
+      navigate({
+        view: slot?.slug === "custom" ? "custom" : "campaigns",
+        slot: slot?.slug, variant: "", guideMod: slot?.variants[0].id,
+      });
     } else {
-      setIndex(next);
-      go(steps[next].view);
+      navigate({ view: id });
     }
   }
 
+  return { progress, move, replay, sample };
+}
+
+const blockers = '.sheet, dialog[open], [aria-modal="true"], .ctx, [role="listbox"], .hk-recorder';
+
+function findTarget(step: GuideStep, selected: HTMLElement | null) {
+  if (selected && !step.targets.length) return selected;
+  for (const selector of step.targets) {
+    const targets = document.querySelectorAll<HTMLElement>(selector);
+    if (!targets.length) continue;
+    if (!selected) return targets[0];
+    // 自制战役可能同时显示多张卡片。仅指向本卡片内的入口或选中后唯一的操作栏入口。
+    const card = selected.closest(".variant");
+    const own = card?.querySelector<HTMLElement>(selector);
+    if (own) return own;
+    if (targets.length === 1 && !targets[0].closest(".variant")) return targets[0];
+  }
+  return null;
+}
+
+/** 等待异步加载的控件，跟随当前页切换，并避开页面自身的弹层。 */
+function useTarget(step: GuideStep | undefined, modId?: string) {
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const [blocked, setBlocked] = useState(false);
+  const [ready, setReady] = useState<string>();
+
+  useLayoutEffect(() => {
+    if (!step && !modId) return;
+    let current: HTMLElement | null = null;
+    function sync() {
+      const selected = modId ? Array.from(document.querySelectorAll<HTMLElement>(
+        '[data-guide-mod][aria-pressed="true"]',
+      )).find(card => card.dataset.guideMod === modId) ?? null : null;
+      setReady(selected?.dataset.guideMod);
+      const hidden = Boolean(document.querySelector(blockers) || (modId && !selected));
+      setBlocked(hidden);
+      const target = hidden || !step ? null : findTarget(step, selected);
+      if (target !== current || (target && !target.classList.contains("tour-target"))) {
+        current?.classList.remove("tour-target");
+        current = target;
+        current?.classList.add("tour-target");
+        current?.scrollIntoView?.({ block: current === selected ? "center" : "nearest", inline: "nearest" });
+      }
+      setAnchor(target);
+    }
+    sync();
+    const observer = new MutationObserver(sync);
+    observer.observe(document.body, {
+      subtree: true, childList: true, attributes: true,
+      attributeFilter: ["open", "aria-expanded", "aria-pressed", "aria-selected", "data-guide", "data-guide-mod"],
+    });
+    return () => {
+      observer.disconnect();
+      current?.classList.remove("tour-target");
+    };
+  }, [step, modId]);
+  return { anchor, blocked: blocked || Boolean(modId && ready !== modId) };
+}
+
+export function Guide({ paused, view, guides: state }: {
+  paused: boolean;
+  view: ViewId;
+  guides: ReturnType<typeof useGuides>;
+}) {
+  const route = useRoute();
+  const card = useRef<HTMLElement>(null);
+  const home = view === "campaigns" && (!route.slot || route.slot === "custom");
+  const modId = route.slot && (route.slot === "custom" ? view === "custom" : view === "campaigns")
+    ? route.guideMod : undefined;
+  const sample = home && state.sample >= 0;
+  const id = modId || sample ? "manage"
+    : view === "wheel" || view === "hotkeys" || home ? view : null;
+  const index = sample ? state.sample : id ? state.progress[id] : -1;
+  const guide = id && guides[id];
+  const step = !paused && guide ? guide.steps[index] : undefined;
+  const { anchor, blocked } = useTarget(step, paused ? undefined : modId);
+
+  useLayoutEffect(() => {
+    if (!sample && state.sample >= 0) state.move("manage", -1);
+    if (paused || blocked || !modId) return;
+    // 直接跟随导入操作时，不再回放尚未点完的导入步骤。
+    if (state.progress.campaigns >= 0) state.move("campaigns", -1);
+    if (state.progress.manage < 0) setParams({ guideMod: "" });
+  }, [paused, blocked, modId, sample, state]);
+
+  useLayoutEffect(() => {
+    const element = card.current;
+    if (!element || !anchor) return;
+    const position = () => {
+      const rect = anchor.getBoundingClientRect();
+      element.classList.toggle("tour--left", rect.left + rect.width / 2 > innerWidth / 2);
+      element.classList.toggle("tour--top", rect.top + rect.height / 2 > innerHeight / 2);
+    };
+    position();
+    window.addEventListener("resize", position);
+    window.addEventListener("scroll", position, true);
+    return () => {
+      window.removeEventListener("resize", position);
+      window.removeEventListener("scroll", position, true);
+    };
+  }, [anchor, step, blocked]);
+
+  if (!id || !step || !guide || blocked) return null;
+  const last = index === guide.steps.length - 1;
   return (
-    <aside className={"card tour" + (index < 2 ? " tour-start" : "")} aria-label="新手引导">
-      <small>弥音入门　{index + 1} / {steps.length}</small>
-      <h3>{step.title}</h3>
-      <p>{step.text}</p>
-      <div>
-        <button onClick={() => setIndex(-1)}>稍后再学</button>
-        {index > 0 && <button onClick={() => move(index - 1)}>上一步</button>}
-        <button className="btn btn-primary" onClick={() => move(view === step.view ? index + 1 : index)}>
-          {view !== step.view ? "前往此页" : index === steps.length - 1 ? "完成引导" : "下一步"}
-        </button>
+    <aside className="card tour" aria-label={guide.name + "引导"} ref={card}>
+      <div aria-live="polite" aria-atomic="true">
+        <small>{guide.name}　{index + 1} / {guide.steps.length}</small>
+        <h3>{step.title}</h3>
+        {!anchor && <span className="tour__example">示意　{step.example}</span>}
+        <p>{step.text}</p>
       </div>
+      <footer>
+        <Button onClick={() => state.move(id, -1)}>跳过</Button>
+        {index > 0 && <Button variant="outline" onClick={() => state.move(id, index - 1)}>上一步</Button>}
+        <Button variant="primary" onClick={() => state.move(id, last ? -1 : index + 1)}>
+          {last ? "完成引导" : "下一步"}
+        </Button>
+      </footer>
     </aside>
   );
 }
