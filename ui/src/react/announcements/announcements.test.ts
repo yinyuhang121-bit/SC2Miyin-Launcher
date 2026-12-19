@@ -41,6 +41,25 @@ describe("startup announcement eligibility", () => {
     expect(eligibleAnnouncements(shipped, "v2.0.0", new Set([release[0].id]), new Set())).toEqual([]);
   });
 
+  it("2.0.2 只显示新公告，升级与首次安装均在关闭后记住", async () => {
+    const { recordShown, startupQueue } = await import("./startupQueue");
+    const shipped = parseStartupAnnouncements(shippedAnnouncements);
+    const next = startupQueue(shipped, "2.0.2");
+    expect(next).toHaveLength(1);
+    expect(next[0]).toMatchObject({ id: "release-2.0.2", title: "弥音启动器 2.0.2", frequency: "once" });
+    for (const text of ["269", "换族", "杀戮际霸", "快捷键", "15 格", "恢复上次保存", "全部 .SC2Save", "唐天"]) {
+      expect(JSON.stringify(next[0].blocks)).toContain(text);
+    }
+    recordShown(startupQueue(shipped, "2.0.1")[0]);
+    expect(startupQueue(shipped, "v2.0.2")).toEqual(next);
+    recordShown(next[0]);
+    sessionStorage.clear();
+    vi.resetModules();
+    const restarted = await import("./startupQueue");
+    expect(restarted.startupQueue(shipped, "2.0.2")).toEqual([]);
+    expect(eligibleAnnouncements(shipped, "2.0.3", new Set(), new Set())).toEqual([]);
+  });
+
   it("matches inclusive ranges using launcher and SemVer prerelease ordering", () => {
     expect(matches("1.0.1a9", "v1.0.1-alpha.10", "1.0.1a9")).toBe(true);
     expect(matches("1.0.1a9", "v1.0.1-alpha.10", "1.0.1a10+build.7")).toBe(true);
