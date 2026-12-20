@@ -24,13 +24,19 @@ function matches(minVersion: string | undefined, maxVersion: string | undefined,
 }
 
 describe("startup announcement eligibility", () => {
-  it("本地体验版新装、升级和重启均不弹旧版更新公告", async () => {
-    const { startupQueue } = await import("./startupQueue");
+  it("2.0.3 仅显示一条致谢，关闭后重启不重复显示", async () => {
+    const { recordShown, startupQueue } = await import("./startupQueue");
     const shipped = parseStartupAnnouncements(shippedAnnouncements);
-    expect(shipped).toEqual([]);
-    for (const version of ["2.0.0", "2.0.1", "2.0.2", "v2.0.2"]) {
+    expect(shipped).toHaveLength(1);
+    expect(shipped[0].title).toBe("致谢");
+    for (const version of ["2.0.0", "2.0.1", "v2.0.2", "2.0.4"]) {
       expect(startupQueue(shipped, version)).toEqual([]);
     }
+    expect(startupQueue(shipped, "v2.0.3")).toEqual(shipped);
+    recordShown(shipped[0]);
+    sessionStorage.clear();
+    vi.resetModules();
+    expect((await import("./startupQueue")).startupQueue(shipped, "2.0.3")).toEqual([]);
   });
 
   it("保留后续按版本投放公告的能力，同一 ID 只显示一次", async () => {

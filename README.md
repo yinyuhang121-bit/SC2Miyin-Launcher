@@ -10,7 +10,7 @@
 
 ## 弥音 2.0 社区版
 
-[下载 Windows 64 位绿色版](https://github.com/yinyuhang121-bit/SC2Miyin-Launcher/releases/latest) · [2.0.2 更新说明](docs/release-notes/v2.0.2.md) · [2.0 功能介绍](docs/release-notes/v2.0.0.md) · [原版项目](https://github.com/SuperQuail/SC2Miyin-Launcher)
+[下载 Windows 64 位绿色版](https://github.com/yinyuhang121-bit/SC2Miyin-Launcher/releases/latest) · [2.0.3 更新说明](docs/release-notes/v2.0.3.md) · [2.0 功能介绍](docs/release-notes/v2.0.0.md) · [原版项目](https://github.com/SuperQuail/SC2Miyin-Launcher)
 
 感谢原作者**唐天**开发弥音启动器。本仓库独立维护社区版，保留原项目的 [MIT 许可证](LICENSE) 与[第三方素材说明](ui/public/NOTICE.md)。
 

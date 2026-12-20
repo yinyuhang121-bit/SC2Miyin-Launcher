@@ -1,1 +1,23 @@
-[]
+[
+  {
+    "id": "community-thanks-2.0.3",
+    "title": "致谢",
+    "frequency": "once",
+    "minVersion": "2.0.3",
+    "maxVersion": "2.0.3",
+    "blocks": [
+      {
+        "type": "paragraph",
+        "spans": [{ "text": "感谢弥音启动器的原作者" }, { "text": "唐天", "bold": true }, { "text": "，让我们能更方便地安装和切换战役。" }]
+      },
+      {
+        "type": "paragraph",
+        "spans": [{ "text": "感谢 " }, { "text": "SC2绝迹", "bold": true }, { "text": "，通过一部部实况视频，让更多人发现这些战役。" }]
+      },
+      {
+        "type": "paragraph",
+        "spans": [{ "text": "感谢" }, { "text": "每一位制作 Mod 的作者", "bold": true }, { "text": "，让我们一次次回到《星际争霸 II》，总有新的故事和玩法可以体验。" }]
+      }
+    ]
+  }
+]

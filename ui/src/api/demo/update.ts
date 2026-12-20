@@ -20,8 +20,8 @@ export const updateDemo = {
     delay({
       current,
       latest: {
-        version: "2.0.3a1",
-        tag: "v2.0.3a1",
+        version: "2.0.4a1",
+        tag: "v2.0.4a1",
         published_at: new Date().toISOString(),
         html_url: repository + "/releases",
         notes: [
@@ -102,8 +102,8 @@ export const updateDemo = {
       "改用直连重试…",
       "直连成功",
       "读到 3 个发行版本（含预发行）",
-      "发现新版本 2.0.3a1（预发行，演示数据）",
-      "可下载：SC2Miyin-Launcher-2.0.3a1-win64.zip（5.78 MB）",
+      "发现新版本 2.0.4a1（预发行，演示数据）",
+      "可下载：SC2Miyin-Launcher-2.0.4a1-win64.zip（5.78 MB）",
     ];
     const timers = lines.map((line, index) =>
       setTimeout(() => handler(line), 260 * (index + 1)),
