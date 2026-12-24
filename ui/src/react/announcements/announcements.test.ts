@@ -24,19 +24,19 @@ function matches(minVersion: string | undefined, maxVersion: string | undefined,
 }
 
 describe("startup announcement eligibility", () => {
-  it("体验版只展示一次致谢与作者的话，旧公告的已读记录不影响本次显示", async () => {
+  it("社区版只展示一次致谢与作者的话，旧公告的已读记录不影响本次显示", async () => {
     const { recordShown, startupQueue } = await import("./startupQueue");
     const shipped = parseStartupAnnouncements(shippedAnnouncements);
     expect(shipped).toHaveLength(1);
     expect(shipped[0]).toMatchObject({ title: "致谢", frequency: "once" });
-    expect(startupQueue(shipped, "2.0.2")).toEqual([]);
-    expect(startupQueue(shipped, "2.0.3")).toEqual(shipped);
+    expect(startupQueue(shipped, "2.0.3")).toEqual([]);
+    expect(startupQueue(shipped, "2.0.4")).toEqual(shipped);
     recordShown({ ...shipped[0], id: "community-thanks-2.0.3" });
-    expect(startupQueue(shipped, "v2.0.3")).toEqual(shipped);
+    expect(startupQueue(shipped, "v2.0.4")).toEqual(shipped);
     recordShown(shipped[0]);
     sessionStorage.clear();
     vi.resetModules();
-    expect((await import("./startupQueue")).startupQueue(shipped, "2.0.3")).toEqual([]);
+    expect((await import("./startupQueue")).startupQueue(shipped, "2.0.4")).toEqual([]);
   });
 
   it("致谢后只附三步排查和可复制的 QQ，不显示更新列表或未确认的邮箱", () => {

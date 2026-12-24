@@ -1,6 +1,6 @@
 # 启动公告
 
-启动公告独立于 GitHub Release 更新提示。配置在 [`startup-announcements.json`](../ui/src/react/announcements/startup-announcements.json)，随启动器前端一起构建，不会远程下载。当前 2.0.3 整合版仅显示一次「致谢」及「作者的话」。清空此数组可停用启动公告。
+启动公告独立于 GitHub Release 更新提示。配置在 [`startup-announcements.json`](../ui/src/react/announcements/startup-announcements.json)，随启动器前端一起构建，不会远程下载。当前 2.0.4 整合版仅显示一次「致谢」及「作者的话」。清空此数组可停用启动公告。
 
 ## 展示规则
 

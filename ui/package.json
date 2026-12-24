@@ -1,7 +1,7 @@
 {
   "name": "miyin-launcher-ui",
   "private": true,
-  "version": "2.0.3",
+  "version": "2.0.4",
   "repository": "https://github.com/yinyuhang121-bit/SC2Miyin-Launcher",
   "type": "module",
   "scripts": {

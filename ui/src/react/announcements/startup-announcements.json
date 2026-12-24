@@ -1,10 +1,10 @@
 [
   {
-    "id": "community-thanks-and-help-2.0.3",
+    "id": "community-thanks-and-help-2.0.4",
     "title": "致谢",
     "frequency": "once",
-    "minVersion": "2.0.3",
-    "maxVersion": "2.0.3",
+    "minVersion": "2.0.4",
+    "maxVersion": "2.0.4",
     "blocks": [
       {
         "type": "paragraph",
