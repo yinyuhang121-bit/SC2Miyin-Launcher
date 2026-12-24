@@ -59,11 +59,16 @@ export function CustomView(host: CustomHost) {
   }, [route.slot]);
 
   useEffect(() => {
-    if (route.slot === "custom" && route.guideMod) {
+    if (route.slot !== "custom") return;
+    if (route.guideMod) {
       setOpened(route.guideMod);
       setManaging(false);
+    } else if (route.variant) {
+      // 设置里重看管理页引导时，只取一次目标，之后仍由页面管理选择。
+      manage(route.variant);
+      setParams({ variant: "" });
     }
-  }, [route.guideMod, route.slot]);
+  }, [route.guideMod, route.slot, route.variant]);
 
   const customSlot = host.slots.find((slot) => slot.slug === "custom") ?? null;
   // 保住数组身份：顺序 hook 的依赖里有它，每次新建数组会让键盘监听反复重挂

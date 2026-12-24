@@ -54,11 +54,14 @@ ui/src/
 - `StartupAnnouncements` 在用户关闭版本公告时才记录已读。自动更新弹窗优先，公告结束后再显示引导。
   `Guide.tsx` 以真实入口为目标。弹窗、菜单和按键录制期间暂停，关闭后继续。缺少相应控件时显示示意。
 - 「导入 Mod」在首次打开战役首页时介绍压缩包和文件夹导入。战役库和快捷键设置各在首次进入时单独引导。
-  「管理 Mod」等待成功导入后的回跳。地址包含 `slot` 和 `guideMod`，所选卡片的 `data-guide-mod`
+  「选择与启用 Mod」等待成功导入后的回跳。地址包含 `slot` 和 `guideMod`，所选卡片的 `data-guide-mod`
   必须等于 `guideMod` 且 `aria-pressed="true"`。后两步使用 `data-guide="activate-mod"` 和
   `data-guide="manage-mod"`。结束后只清除 `guideMod`，保留当前页面与选择。
-- 跳过或完成后写入 `miyin.guide.<id>.complete`，分别对应 `campaigns`、`manage`、`wheel` 和 `hotkeys`。
-  旧版 `miyin.guide.complete` 继续覆盖原有三页。设置顶部可分别重看，未安装 Mod 时重看管理示意不影响首次成功导入。
+- 在战役或自制战役中首次打开「管理此 Mod」时，外壳将引导插入实际页签下方。页签顺序和讲解来自
+  `views/campaigns/editorTabs.ts`。前后步与点击页签共用同一切页动作，关闭后停留在当前页签。
+  从导入引导直接打开同一个 Mod 时，结束入口讲解，清除 `guideMod` 并保留页面选择。
+- 跳过或完成后写入 `miyin.guide.<id>.complete`，分别对应 `campaigns`、`manage`、`editor`、`wheel` 和 `hotkeys`。
+  旧版 `miyin.guide.complete` 继续覆盖原有三页。设置顶部可分别重看。战役库加载完后才能重看两组 Mod 引导。未安装 Mod 时仅显示示意，保留首次导入和首次打开管理页的引导。
   本地存储不可用时，完成状态保留至当前会话结束。
 - `views/campaigns/Support.tsx` 按北京时间每天 18:01 开始提醒，次日 18:00 结束。
   点击后在本地记录本轮起始时间，跨午夜或重启不再提示。点赞入口始终保留，点击时调用 `latest_sc2_video`，
@@ -70,7 +73,7 @@ ui/src/
 
 ## 说明与指令
 
-只有打开「管理此 Mod → 说明与指令」才会挂载 AuthorNotesPanel。说明原文和游戏指令分别调用 variant_author_notes 与 variant_game_commands，独立显示加载、错误和空状态。切换 Mod 或版本后按当前槽位和版本重建面板，不显示上一个版本的结果。常规请求允许读取后端缓存，点击「重新扫描」时携带 refresh=true。首页、导入和首次管理引导不触发扫描。
+只有打开「管理此 Mod → 说明与指令」才会挂载 AuthorNotesPanel。说明原文和游戏指令分别调用 variant_author_notes 与 variant_game_commands，独立显示加载、错误和空状态。切换 Mod 或版本后按当前槽位和版本重建面板，不显示上一个版本的结果。常规请求允许读取后端缓存，点击「重新扫描」时携带 refresh=true。首页、导入、入口引导和管理页的「基本信息」不触发扫描。通过引导进入「说明与指令」后，与直接点击页签一样按需读取。
 
 GameCommandsPanel 按 developer 分组，默认展开玩家指令、折叠调试指令。搜索会显示匹配的分组，覆盖指令、别名、用途、参数和关卡。复制时仅写入选中的指令原文或别名，保留参数提示供玩家自行填写。说明和指令都作为纯文本显示，不执行脚本。
 

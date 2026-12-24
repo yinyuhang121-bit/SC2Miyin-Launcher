@@ -275,6 +275,7 @@ mod tests {
             cover: None,
             tags: Vec::new(),
             kind: PackageKind::Campaign,
+            file_overlay: false,
             id: None,
             requires: Vec::new(),
             priority: None,

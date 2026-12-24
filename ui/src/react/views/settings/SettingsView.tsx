@@ -36,6 +36,7 @@ export interface SettingsViewProps {
   /** 隔离状态文件读不出来时的提示（后端 `Isolation.warning`），没有就是 null。 */
   saveIsolationWarning?: string | null;
   slots: SlotView[];
+  libraryLoading: boolean;
   busy: boolean;
   launcherVersion: string;
   update: {
@@ -134,7 +135,8 @@ export function SettingsView(props: SettingsViewProps) {
           <h3 className="panel__title">重看引导</h3>
           <div className="panel__actions">
             <Button variant="tonal" onClick={() => actions.replayGuide("campaigns")}>导入 Mod</Button>
-            <Button variant="tonal" onClick={() => actions.replayGuide("manage")}>管理 Mod</Button>
+            <Button variant="tonal" disabled={props.libraryLoading} onClick={() => actions.replayGuide("manage")}>选择与启用 Mod</Button>
+            <Button variant="tonal" disabled={props.libraryLoading} onClick={() => actions.replayGuide("editor")}>管理此 Mod</Button>
             <Button variant="tonal" onClick={() => actions.replayGuide("wheel")}>战役库</Button>
             <Button variant="tonal" onClick={() => actions.replayGuide("hotkeys")}>快捷键设置</Button>
           </div>

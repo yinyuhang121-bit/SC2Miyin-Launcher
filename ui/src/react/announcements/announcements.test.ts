@@ -24,19 +24,33 @@ function matches(minVersion: string | undefined, maxVersion: string | undefined,
 }
 
 describe("startup announcement eligibility", () => {
-  it("2.0.3 仅显示一条致谢，关闭后重启不重复显示", async () => {
+  it("体验版只展示一次致谢与作者的话，旧公告的已读记录不影响本次显示", async () => {
     const { recordShown, startupQueue } = await import("./startupQueue");
     const shipped = parseStartupAnnouncements(shippedAnnouncements);
     expect(shipped).toHaveLength(1);
-    expect(shipped[0].title).toBe("致谢");
-    for (const version of ["2.0.0", "2.0.1", "v2.0.2", "2.0.4"]) {
-      expect(startupQueue(shipped, version)).toEqual([]);
-    }
+    expect(shipped[0]).toMatchObject({ title: "致谢", frequency: "once" });
+    expect(startupQueue(shipped, "2.0.2")).toEqual([]);
+    expect(startupQueue(shipped, "2.0.3")).toEqual(shipped);
+    recordShown({ ...shipped[0], id: "community-thanks-2.0.3" });
     expect(startupQueue(shipped, "v2.0.3")).toEqual(shipped);
     recordShown(shipped[0]);
     sessionStorage.clear();
     vi.resetModules();
     expect((await import("./startupQueue")).startupQueue(shipped, "2.0.3")).toEqual([]);
+  });
+
+  it("致谢后只附三步排查和可复制的 QQ，不显示更新列表或未确认的邮箱", () => {
+    const [{ blocks }] = parseStartupAnnouncements(shippedAnnouncements);
+    expect(blocks.map(({ type }) => type)).toEqual(["paragraph", "paragraph", "paragraph", "heading", "paragraph", "list"]);
+    const list = blocks[5];
+    if (list.type !== "list") throw new Error("缺少排查步骤");
+    expect(list.ordered).toBe(true);
+    expect(list.items).toHaveLength(3);
+    const text = JSON.stringify(blocks);
+    for (const term of ["唐天", "SC2绝迹", "每一位制作 Mod 的作者", "作者的话", "QQ 1767154893", "欢迎给我发邮件"]) {
+      expect(text).toContain(term);
+    }
+    expect(text).not.toMatch(/@|mailto:|更新公告|更新内容/);
   });
 
   it("保留后续按版本投放公告的能力，同一 ID 只显示一次", async () => {

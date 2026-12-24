@@ -93,6 +93,7 @@ export function AppShell() {
   }
 
   const campaignsHost: CampaignsHost = {
+    onEditorChange: guides.setEditor,
     installation: app.installation.installation,
     slots: app.library.slots,
     libraryRoot: app.installation.libraryRoot,
@@ -151,6 +152,7 @@ export function AppShell() {
     // 状态文件读不出来时不静默当关闭：设置页的隔离卡要把这条提示摆出来
     saveIsolationWarning: app.saves.saveIsolation.warning ?? null,
     slots: app.library.slots,
+    libraryLoading: app.loading,
     busy: app.busy,
     launcherVersion: app.installation.launcherVersion,
     update: {

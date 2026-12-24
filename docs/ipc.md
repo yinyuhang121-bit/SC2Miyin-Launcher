@@ -117,3 +117,5 @@ Tauri 自动把 `campaignId` 映射到 `campaign_id`；**不要**在 TS 侧手�
   第三方面板在 iframe 里，跨源拿不到 IPC。`import_package` 返回 `ImportedVariant { variant, warnings }`，覆盖已启用版本时会重新铺盘并返回提示。导航回调允许主窗口外壳 Origin 的精确 `/panel.html`
   与本次已校验的后端 Origin（Wry 不区分顶层与 iframe）；其它导航与新窗口一律拒绝。
   防止第三方页面导航走外壳由 iframe sandbox（不含 `allow-top-navigation`）保证；系统浏览器只通过顶栏显式按钮打开。
+
+包预检与补丁记录中的 `file_overlay` 为真时，表示该补丁逐文件合成到现有的展开目录。旧索引缺少该字段时按原规则处理。`preview_composition` 返回的 `overridden` 包含实际被覆盖的文件路径，对应的 `files` 项给出胜出层。安装清单和占用检查仍按整张地图或整个模组记录。目标未启用时也会在写入绑定前做兼容性检查。
