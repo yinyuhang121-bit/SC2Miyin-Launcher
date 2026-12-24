@@ -4,6 +4,7 @@ import { formatBytes } from "../../../api/art";
 import { api } from "../../../api/bridge";
 import { errorText } from "../../../api/errors";
 import type { ImportMode, ImportPreview, PackageInspection } from "../../../api/types";
+import { packageGroups, verifyGroup, VolumeInfo, type PackageGroup } from "../../lib/volumes";
 import { usePermissionGate } from "../../state/usePermission";
 import { Button } from "../../ui";
 import { importOverlay, patchTarget, PatchTargetSelect, reapplyHint, type PatchSlot } from "./PatchTarget";
@@ -63,6 +64,7 @@ export function ImportDialog({
   const permission = usePermissionGate();
 
   /** 正在处理的导入：选好文件、预检完、等用户确认。 */
+  const [group, setGroup] = useState<PackageGroup>();
   const [pending, setPending] = useState<{ preview: ImportPreview; slot: string; mode: ImportMode } | null>(null);
   const [importing, setImporting] = useState(false);
   // "有没有在跑"要告诉外壳（它要禁用「导入战役包」按钮）—— 放在副作用里报，
@@ -165,7 +167,11 @@ export function ImportDialog({
   async function prepare(path: string, secret: string | null = password): Promise<void> {
     setImporting(true);
     try {
-      const result = await api.prepareImport(path, entry, secret);
+      const [pack] = await packageGroups([path]);
+      setGroup(pack);
+      setPending(null);
+      if (pack.error) throw new Error(pack.error);
+      const result = await api.prepareImport(pack.path, entry, secret);
       setPending({
         preview: result,
         // 更新模式：目标优先用调用方点明的；否则采信识别结果。自制战役入口由入口定死。
@@ -226,8 +232,10 @@ export function ImportDialog({
     if (!pending || !targetMod) return;
     setImporting(true);
     try {
+      await verifyGroup(group);
       await importOverlay(permission, pending.preview.path, password, targetMod.slot, targetMod.variant);
       setPending(null);
+      setGroup(undefined);
       notify("success", "补丁已导入。" + (targetMod.active ? "已同步应用到此 Mod。" : ""));
       refresh();
       onImported(targetMod.slot);
@@ -246,6 +254,7 @@ export function ImportDialog({
 
     setImporting(true);
     try {
+      await verifyGroup(group);
       // 更新：删旧的装新的，该跟着走的记录由后端带过去
       if (isUpdate) {
         const result = await permission.run(
@@ -267,6 +276,7 @@ export function ImportDialog({
           },
         );
         setPending(null);
+        setGroup(undefined);
         refresh();
         // 走助手重放时拿不到结果，就退回一句不带名字的话
         notify("success", result ? "已更新「" + result.variant.name + "」" : "已更新");
@@ -296,6 +306,7 @@ export function ImportDialog({
       );
 
       setPending(null);
+      setGroup(undefined);
       refresh();
       notify("success", created ? "已导入「" + created.variant.name + "」" : "已导入");
       if (created?.warnings.length) notify("info", created.warnings[0]);
@@ -320,6 +331,8 @@ export function ImportDialog({
 
   return (
     <div className="campaigns-import">
+      {group && <VolumeInfo group={group} busy={importing} retry={() => { setPassword(null); void prepare(group.path, null); }}
+        status={pending?.preview.inspection.needs_password ? "等待密码" : pending?.preview.inspection.installable ? "已预检" : undefined} />}
       {/* 导入预览 */}
       {pending && (
         <section className="import">
@@ -447,7 +460,7 @@ export function ImportDialog({
                 安装完成后启用新{entryNoun}。存档与补丁绑定不受影响。
               </p>
             )}
-            <Button onClick={() => setPending(null)}>取消</Button>
+            <Button onClick={() => { setPending(null); setGroup(undefined); }}>取消</Button>
             {/* 关了密码框之后还能再打开 —— 不然这一版就只能取消重来 */}
             {inspection?.needs_password && (
               <Button onClick={() => setAsking(true)}>输入密码</Button>

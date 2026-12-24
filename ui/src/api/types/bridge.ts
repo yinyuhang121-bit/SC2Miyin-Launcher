@@ -156,7 +156,7 @@ export interface ImportProgressEvent {
 
 export interface LauncherApi {
   listVariantVersions(slot: string, variantId: string): Promise<VariantVersions>;
-  previewVariantVersion(slot: string, variantId: string, path: string, targetVersion?: string): Promise<VersionPreview>;
+  previewVariantVersion(slot: string, variantId: string, path: string, targetVersion?: string, password?: string): Promise<VersionPreview>;
   manageVariantVersion(request: VersionRequest): Promise<string[]>;
   detectInstallation(): Promise<Installation | null>;
   /** 拉起（或复用）管理员助手；返回是否已就绪（用户取消 UAC 时是 false）。 */
@@ -465,9 +465,9 @@ export interface LauncherApi {
   /** 选一个模组包：file（压缩包 / .SC2Mod）或 folder。 */
   pickModSource(kind: "file" | "folder"): Promise<string | null>;
   /** 导入前的预检：这个包是谁、库里有没有同族的。 */
-  previewMod(path: string): Promise<ModPreview>;
+  previewMod(path: string, password?: string): Promise<ModPreview>;
   /** 导入模组包。 */
-  importMod(path: string, mode?: ModImportMode): Promise<ModImport>;
+  importMod(path: string, mode?: ModImportMode, password?: string): Promise<ModImport>;
   /** 改模组信息。 */
   updateMod(id: string, changes: ModChanges): Promise<StandaloneMod>;
   /**

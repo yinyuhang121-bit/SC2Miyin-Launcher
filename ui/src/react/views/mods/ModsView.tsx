@@ -1,6 +1,9 @@
-import { useState, type MouseEvent as ReactMouseEvent } from "react";
+import type { MouseEvent as ReactMouseEvent } from "react";
 
-import type { LibraryMod, ModPreview } from "../../../api/types";
+import { VolumeInfo } from "../../lib/volumes";
+import { PasswordSheet } from "../campaigns/PasswordSheet";
+import { fileName } from "../install/installRow";
+import type { LibraryMod } from "../../../api/types";
 import { Button } from "../../ui";
 import { originLabel } from "./data";
 import { CompareSheet, ChooseModeSheet, EditModSheet, GameModsSection, RemoveSheet } from "./ModSheets";
@@ -18,8 +21,8 @@ import "./mods.css";
  */
 export function ModsView(host: ModsHost) {
   const mods = useMods(host);
-  const [choosing, setChoosing] = useState<{ path: string; preview: ModPreview } | null>(null);
-  const importer = useModImport(host, mods.reload, setChoosing);
+  const importer = useModImport(host, mods.reload);
+  const { choosing, setChoosing, group, locked } = importer;
   const editor = useModEdit(host, mods.reload);
   const remover = useModRemove(host, mods.reload);
 
@@ -102,6 +105,12 @@ export function ModsView(host: ModsHost) {
           </Button>
         </div>
       </section>
+
+      <VolumeInfo group={group} busy={importer.importing} retryLabel="重新检测并导入"
+        retry={() => void importer.importMod("file", undefined, group?.path)} />
+      {group && locked !== undefined && <PasswordSheet source={fileName(group.path)} wrong={locked}
+        onCancel={() => importer.setLocked(undefined)}
+        onSubmit={password => importer.importMod("file", undefined, group.path, password)} />}
 
       {/* 启动器启动时会自己挂载模组，手动改状态容易和自动挂载打架 */}
       <div className="mods-warn" role="note">
@@ -268,7 +277,7 @@ export function ModsView(host: ModsHost) {
         onChoose={(mode) => {
           const current = choosing;
           setChoosing(null);
-          if (current) void importer.importMod("file", mode, current.path);
+          if (current) void importer.importMod("file", mode, current.path, current.password);
         }}
       />
       <RemoveSheet

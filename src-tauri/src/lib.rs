@@ -670,6 +670,7 @@ pub fn run() {
             settings::resolve_site_url,
             campaign::update_variant_from_package,
             ui::reveal_path,
+            campaign::package_groups,
             campaign::pick_package,
             campaign::pick_package_folder,
             settings::pick_game_directory,
